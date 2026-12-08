@@ -32,6 +32,7 @@ import { Message, parseSerializedMessage } from '../structures/Message.js';
 import { isControlMessage } from '../util/content.js';
 import { eventStream } from '../util/eventStream.js';
 import { ensureJid, jidToNumber } from '../util/jid.js';
+import { createCredsSaver } from '../auth/credsSaver.js';
 import { silentLogger } from '../util/logger.js';
 import { KeyedQueue, RateLimitedQueue } from '../util/queue.js';
 import { buildVCard } from '../util/vcard.js';
@@ -205,8 +206,13 @@ export class Client extends EventEmitter {
     // Ignore late events from a socket that has since been replaced or destroyed,
     // so they can't schedule a duplicate reconnection or emit stale messages.
     const isCurrent = (): boolean => this.sock === sock;
+    // Never rejects: a store briefly down is reported and retried (credsSaver.ts).
+    const persistCreds = createCredsSaver(saveCreds, {
+      onError: (err) => this.emitError(err),
+      stopped: () => this.discardedSockets.has(sock),
+    });
     sock.ev.on('creds.update', () => {
-      if (!this.discardedSockets.has(sock)) void saveCreds();
+      if (!this.discardedSockets.has(sock)) persistCreds();
     });
     sock.ev.on('connection.update', (u) => {
       if (isCurrent()) this.handleConnectionUpdate(u);

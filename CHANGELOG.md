@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Saving the credentials on `creds.update` no longer rejects unhandled when the
+  auth store is unreachable (for example, a database restarting), which could
+  end the process. A failed save is emitted as `error` and retried with backoff
+  until it succeeds; saves during a burst of updates coalesce into one.
+
 ## [0.3.0] - 2026-11-10
 
 ### Added
